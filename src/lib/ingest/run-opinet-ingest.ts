@@ -98,8 +98,9 @@ export async function runOpinetIngest(
         persistPublished: persistOpinetPublishedPrices,
       });
       cacheRefresh = {
-        status: 'succeeded',
-        errorSummary: null,
+        status: Object.values(summary).some((series) => series.status === 'failed') ? 'failed' : 'succeeded',
+        errorSummary: Object.entries(summary).filter(([, series]) => series.status === 'failed')
+          .map(([kind, series]) => `${kind}: ${series.errorSummary}`).join('; ') || null,
         ...summary,
       };
     } catch (error) {
@@ -107,18 +108,22 @@ export async function runOpinetIngest(
         status: 'failed',
         errorSummary: error instanceof Error ? error.message : String(error),
         daily: {
+          status: 'failed', errorSummary: String(error), persistedCount: 0,
           fetchedCount: fetchedRows.length,
           savedCount: 0,
         },
         weekly: {
+          status: 'failed', errorSummary: String(error), persistedCount: 0,
           fetchedCount: 0,
           savedCount: 0,
         },
         monthly: {
+          status: 'failed', errorSummary: String(error), persistedCount: 0,
           fetchedCount: 0,
           savedCount: 0,
         },
         quarterly: {
+          status: 'failed', errorSummary: String(error), persistedCount: 0,
           fetchedCount: 0,
           savedCount: 0,
         },

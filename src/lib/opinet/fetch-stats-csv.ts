@@ -63,7 +63,7 @@ function readStatsPageUrl(): string {
 function parseRequiredNumber(value: string, fieldName: string): number {
   const parsed = Number(value);
 
-  if (!Number.isFinite(parsed)) {
+  if (!Number.isFinite(parsed) || parsed <= 0) {
     throw new Error(`Invalid ${fieldName} value returned by Opinet stats CSV.`);
   }
 
@@ -187,10 +187,15 @@ export function parseLatestWeeklyToken(value: string): {
     throw new Error(`Unexpected Opinet weekly token: ${value}`);
   }
 
+  const year = Number(value.slice(0, 4));
+  const month = Number(value.slice(4, 6));
+  const week = Number(value.slice(6, 7));
+  validateStatsPeriod(year, month, 12);
+  validateStatsPeriod(year, week, 5);
   return {
-    year: Number(value.slice(0, 4)),
-    month: Number(value.slice(4, 6)),
-    week: Number(value.slice(6, 7)),
+    year,
+    month,
+    week,
   };
 }
 
@@ -219,8 +224,9 @@ export function getPreviousWeeklyToken(candidate: {
 export async function fetchOpinetStatsCsv(
   range: OpinetStatsRange,
   fetchImpl: typeof fetch = fetch,
+  pageState?: StatsPageState,
 ): Promise<OpinetStatsCsvRow[]> {
-  const state = await fetchStatsPage(fetchImpl);
+  const state = pageState ?? await fetchStatsPage(fetchImpl);
   const response = await fetchImpl(state.csvUrl, {
     method: "POST",
     headers: {
@@ -238,15 +244,31 @@ export async function fetchOpinetStatsCsv(
   return parseStatsCsvRows(csvText);
 }
 
-export async function fetchOpinetStatsPageState(fetchImpl: typeof fetch = fetch): Promise<{
-  maxYear: string;
-  maxMonth: string;
-  maxWeek: string;
-}> {
-  const state = await fetchStatsPage(fetchImpl);
-  return {
-    maxYear: state.maxYear,
-    maxMonth: state.maxMonth,
-    maxWeek: state.maxWeek,
-  };
+export async function fetchOpinetStatsPageState(fetchImpl: typeof fetch = fetch): Promise<StatsPageState> {
+  return fetchStatsPage(fetchImpl);
+}
+
+export function validateStatsPeriod(year: number, period: number, maximum: number): void {
+  if (!Number.isInteger(year) || year < 1900 || year > 9999
+    || !Number.isInteger(period) || period < 1 || period > maximum) {
+    throw new Error('Invalid Opinet publication period.');
+  }
+}
+
+export function parsePublishedStatsPeriod(
+  maxYear: string,
+  token: string,
+  kind: 'M' | 'Q',
+): { year: number; period: number } {
+  const combined = kind === 'M' ? /^\d{6}$/ : /^\d{5}$/;
+  const standalone = kind === 'M' ? /^\d{1,2}$/ : /^\d$/;
+  if (!/^\d{4}$/.test(maxYear) || (!combined.test(token) && !standalone.test(token))) {
+    throw new Error('Invalid Opinet publication state.');
+  }
+  const year = combined.test(token) ? Number(token.slice(0, 4)) : Number(maxYear);
+  const period = combined.test(token) ? Number(token.slice(4)) : Number(token);
+  validateStatsPeriod(year, period, kind === 'M' ? 12 : 4);
+  validateStatsPeriod(Number(maxYear), 1, 1);
+  // h_maxYY is the latest annual statistic, which can precede monthly/quarterly tokens.
+  return { year, period };
 }

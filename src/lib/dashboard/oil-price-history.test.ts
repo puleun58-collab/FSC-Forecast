@@ -43,6 +43,28 @@ function createQuarter(year: number, quarter: number, price: number): Normalized
   };
 }
 
+for (const monthNumbers of [[7, 8, 9], [7, 8], []]) {
+  test(`official Q3 is independent of ${monthNumbers.length} monthly rows and sets basis date`, () => {
+    const history = buildOilPriceHistory(monthNumbers.map((month) => createMonth(2026, month, 1800)),
+      new Date('2026-10-02T00:00:00Z'), [createQuarter(2026, 3, 1840.12)]);
+    assert.deepEqual(history.availableYears, [2026]);
+    const year = history.years[0];
+    assert.equal(year.latestDataBasisDate, '2026-09-30');
+    assert.equal(year.quarters[0].quarter, 3);
+    assert.equal(year.quarters[0].averagePriceKrwPerL, 1840.12);
+    assert.deepEqual(year.quarters[0].months.map((month) => month.month), monthNumbers);
+  });
+}
+
+test('three months never fabricate an official quarter; future or invalid quarters are excluded', () => {
+  const rows = [7, 8, 9].map((month) => createMonth(2026, month, 1800));
+  const history = buildOilPriceHistory(rows, new Date('2026-10-02T00:00:00Z'),
+    [createQuarter(2026, 4, 1900), createQuarter(2026, 3, 0)]);
+  assert.equal(history.years[0].quarters[0].averagePriceKrwPerL, null);
+  assert.equal(history.years[0].quarters.length, 1);
+  assert.equal(history.years[0].latestDataBasisDate, '2026-09-30');
+});
+
 test('분기 평균은 월 데이터가 모두 준비된 경우 오피넷 분기 평균을 사용한다', () => {
   // Given
   const rows = [

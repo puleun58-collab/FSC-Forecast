@@ -1,4 +1,4 @@
-import { fetchOpinetStatsCsv } from './fetch-stats-csv';
+import { fetchOpinetStatsCsv, fetchOpinetStatsPageState, parsePublishedStatsPeriod, validateStatsPeriod } from './fetch-stats-csv';
 import { normalizeQuarterlyDieselRow, parseQuarterlyLabel } from './normalize-diesel';
 
 import type { NormalizedDieselQuarterlyPriceRow } from './types';
@@ -11,25 +11,23 @@ interface FetchPublishedQuarterlyOptions {
   readonly now?: Date;
 }
 
-function resolveLatestCompletedQuarter(now: Date): { readonly year: number; readonly quarter: number } {
-  const currentQuarter = Math.floor(now.getUTCMonth() / 3) + 1;
-
-  if (currentQuarter === 1) {
-    return { year: now.getUTCFullYear() - 1, quarter: 4 };
-  }
-
-  return { year: now.getUTCFullYear(), quarter: currentQuarter - 1 };
-}
-
 export async function fetchPublishedOpinetQuarterlyDieselPrices(
   options: FetchPublishedQuarterlyOptions = {},
   fetchImpl: typeof fetch = fetch,
 ): Promise<NormalizedDieselQuarterlyPriceRow[]> {
-  const latestCompleted = resolveLatestCompletedQuarter(options.now ?? new Date());
-  const endYear = options.endYear ?? latestCompleted.year;
-  const endQuarter = options.endQuarter ?? latestCompleted.quarter;
+  const state = await fetchOpinetStatsPageState(fetchImpl);
+  const latestPublished = parsePublishedStatsPeriod(state.maxYear, state.maxQuarter, 'Q');
+  let endYear = options.endYear ?? latestPublished.year;
+  let endQuarter = options.endQuarter ?? latestPublished.period;
+  validateStatsPeriod(endYear, endQuarter, 4);
+  if (endYear * 4 + endQuarter > latestPublished.year * 4 + latestPublished.period) {
+    endYear = latestPublished.year;
+    endQuarter = latestPublished.period;
+  }
   const startYear = options.startYear ?? endYear - 1;
   const startQuarter = options.startQuarter ?? 1;
+  validateStatsPeriod(startYear, startQuarter, 4);
+  if (startYear * 4 + startQuarter > endYear * 4 + endQuarter) throw new Error('Invalid Opinet quarterly range.');
   const fetchedAt = new Date().toISOString();
   const rows = await fetchOpinetStatsCsv(
     {
@@ -42,11 +40,13 @@ export async function fetchPublishedOpinetQuarterlyDieselPrices(
       endQuarter,
     },
     fetchImpl,
+    state,
   );
 
-  return rows
+  const normalized = rows
     .map((row) => {
       const parsed = parseQuarterlyLabel(row.label);
+      validateStatsPeriod(parsed.year, parsed.quarter, 4);
       return normalizeQuarterlyDieselRow(
         {
           year: parsed.year,
@@ -57,5 +57,8 @@ export async function fetchPublishedOpinetQuarterlyDieselPrices(
         fetchedAt,
       );
     })
+    .filter((row) => row.quarterKey >= `${startYear}Q${startQuarter}` && row.quarterKey <= `${endYear}Q${endQuarter}`)
     .sort((left, right) => left.quarterKey.localeCompare(right.quarterKey));
+  if (normalized.length === 0) throw new Error('Opinet quarterly CSV returned no published rows in range.');
+  return normalized;
 }

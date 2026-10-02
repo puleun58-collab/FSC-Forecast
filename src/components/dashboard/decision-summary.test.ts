@@ -6,9 +6,49 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import { BaselinePriceControl } from './baseline-price-control';
 import { DecisionSummary, EstimatedFscRateCard } from './decision-summary';
+import { WeeklyDetailTable } from './weekly-detail-table';
 import type { FscDashboardResultSection } from '@/lib/dashboard/fsc-types';
 
 (globalThis as typeof globalThis & { React: typeof React }).React = React;
+
+for (const internalPrevious of [false, true]) {
+  test(`September week 5 comparison matches detail table; internal previous = ${internalPrevious}`, () => {
+    const latest = {
+      sequenceNo: internalPrevious ? 2 : 1, targetMonth: 9, weekNo: 40,
+      weekStartDate: '2026-09-27T00:00:00Z', weekEndDate: '2026-10-01T00:00:00Z',
+      officialWeekLabel: '2026년09월5주', priceKind: 'actual', priceKrwPerL: '1833.37',
+      actualPriceKrwPerL: '1833.37', forecastPriceKrwPerL: null,
+      forecastLowerBoundKrwPerL: null, forecastUpperBoundKrwPerL: null,
+      forecastSourceKind: null, fallbackUsed: false, priceDiffKrwPerL: '333.37', diffRatio: '0.222247',
+    } as FscDashboardResultSection['weeks'][number];
+    const previous = { ...latest, sequenceNo: 1, priceKrwPerL: '1843.37',
+      weekStartDate: '2026-09-20T00:00:00Z', weekEndDate: '2026-09-24T00:00:00Z',
+      officialWeekLabel: '2026년09월4주' };
+    const fsc = { basePriceKrwPerL: '1500', quarterAverageKrwPerL: '1850',
+      diffRatio: '0.23', oilWeightRate: '0.3', previousWeekPriceKrwPerL: internalPrevious ? '2000' : '1843.37',
+      weeks: internalPrevious ? [previous, latest] : [latest] } as FscDashboardResultSection;
+    const props = {
+      fsc, currentPrice: { availability: 'unavailable', latestPriceDate: null, latestPriceKrwPerL: null } as Parameters<typeof DecisionSummary>[0]['currentPrice'],
+      quarter: { targetYear: 2026, targetQuarter: 3 } as Parameters<typeof DecisionSummary>[0]['quarter'],
+      isActiveQuarterSelected: true,
+    };
+    const summary = renderToStaticMarkup(createElement(DecisionSummary, props));
+    const detail = renderToStaticMarkup(createElement(WeeklyDetailTable, {
+      weeks: fsc.weeks, previousWeekPriceKrwPerL: fsc.previousWeekPriceKrwPerL,
+    }));
+    assert.match(summary, /9월 5주차 평균 유가/);
+    assert.match(summary, /전주 대비 -10\.00원 · -0\.54%/);
+    assert.doesNotMatch(summary, /전주 비교 기준 없음/);
+    assert.match(detail, /-10\.00원/);
+    assert.match(detail, /-0\.54%/);
+    if (!internalPrevious) {
+      const missing = renderToStaticMarkup(createElement(DecisionSummary, {
+        ...props, fsc: { ...fsc, previousWeekPriceKrwPerL: null },
+      }));
+      assert.match(missing, /전주 비교 기준 없음/);
+    }
+  });
+}
 
 test('estimated FSC card presents only the 30 percent oil-weighted rate', () => {
   const markup = renderToStaticMarkup(

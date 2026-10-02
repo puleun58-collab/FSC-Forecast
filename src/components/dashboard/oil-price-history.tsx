@@ -141,7 +141,7 @@ export function OilPriceHistory({ history }: OilPriceHistoryProps) {
         <div id={detailId} className="oil-price-history__detail">
           <div className="oil-price-history__detail-meta">
             <p>선택 연도의 마감 완료 월평균을 분기별로 누적 표시합니다.</p>
-            <time dateTime={selectedHistory.latestDataBasisDate} title="오피넷 월평균 실제 데이터 기준일">
+            <time dateTime={selectedHistory.latestDataBasisDate} title="오피넷 공식 월·분기 데이터 기준일">
               데이터 기준일 {formatBasisDate(selectedHistory.latestDataBasisDate)}
             </time>
           </div>

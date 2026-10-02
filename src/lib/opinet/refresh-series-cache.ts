@@ -13,23 +13,19 @@ import type {
   NormalizedDieselWeeklyPriceRow,
 } from './types';
 
+export interface SeriesRefreshSummary {
+  status: 'succeeded' | 'failed';
+  errorSummary: string | null;
+  fetchedCount: number;
+  savedCount: number;
+  persistedCount: number;
+}
+
 export interface RefreshOpinetSeriesCacheSummary {
-  daily: {
-    fetchedCount: number;
-    savedCount: number;
-  };
-  weekly: {
-    fetchedCount: number;
-    savedCount: number;
-  };
-  monthly: {
-    fetchedCount: number;
-    savedCount: number;
-  };
-  quarterly: {
-    fetchedCount: number;
-    savedCount: number;
-  };
+  daily: SeriesRefreshSummary;
+  weekly: SeriesRefreshSummary;
+  monthly: SeriesRefreshSummary;
+  quarterly: SeriesRefreshSummary;
 }
 
 interface RefreshOpinetSeriesCacheDeps {
@@ -72,42 +68,40 @@ export async function refreshOpinetSeriesCache(
     ...input.deps,
   };
 
-  const dailyEntries = input.dailyEntries ?? (await deps.fetchDaily(input.fetchImpl));
-  const [weeklyEntries, monthlyEntries, quarterlyEntries] = await Promise.all([
-    deps.fetchWeekly({}, input.fetchImpl),
-    deps.fetchMonthly({}, input.fetchImpl),
-    deps.fetchQuarterly({}, input.fetchImpl),
-  ]);
-  const [savedDailyEntries, savedWeeklyEntries, savedMonthlyEntries, savedQuarterlyEntries] = await Promise.all([
-    deps.saveDaily(dailyEntries),
-    deps.saveWeekly(weeklyEntries),
-    deps.saveMonthly(monthlyEntries),
-    deps.saveQuarterly(quarterlyEntries),
-  ]);
-
-  if (input.persistPublished) {
-    await input.persistPublished({
-      monthlyEntries: savedMonthlyEntries,
-      quarterlyEntries: savedQuarterlyEntries,
-    });
+  async function refreshSeries<T>(
+    collect: () => Promise<T[]>,
+    save: (entries: T[]) => Promise<unknown[]>,
+    persist?: (entries: T[]) => Promise<void>,
+  ): Promise<SeriesRefreshSummary> {
+    const summary: SeriesRefreshSummary = {
+      status: 'succeeded', errorSummary: null, fetchedCount: 0, savedCount: 0, persistedCount: 0,
+    };
+    try {
+      const entries = await collect();
+      summary.fetchedCount = entries.length;
+      if (entries.length === 0) throw new Error('Opinet series returned no published rows.');
+      // DB writes must still run when a runtime cannot write the local JSON cache.
+      const results = await Promise.allSettled([
+        save(entries).then((saved) => { summary.savedCount = saved.length; }),
+        persist?.(entries).then(() => { summary.persistedCount = entries.length; }),
+      ]);
+      const failures = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
+      if (failures.length > 0) throw new Error(failures.map((result) =>
+        result.reason instanceof Error ? result.reason.message : String(result.reason)).join('; '));
+    } catch (error) {
+      summary.status = 'failed';
+      summary.errorSummary = error instanceof Error ? error.message : String(error);
+    }
+    return summary;
   }
 
-  return {
-    daily: {
-      fetchedCount: dailyEntries.length,
-      savedCount: savedDailyEntries.length,
-    },
-    weekly: {
-      fetchedCount: weeklyEntries.length,
-      savedCount: savedWeeklyEntries.length,
-    },
-    monthly: {
-      fetchedCount: monthlyEntries.length,
-      savedCount: savedMonthlyEntries.length,
-    },
-    quarterly: {
-      fetchedCount: quarterlyEntries.length,
-      savedCount: savedQuarterlyEntries.length,
-    },
-  };
+  const [daily, weekly, monthly, quarterly] = await Promise.all([
+    refreshSeries(() => input.dailyEntries ? Promise.resolve(input.dailyEntries) : deps.fetchDaily(input.fetchImpl), deps.saveDaily),
+    refreshSeries(() => deps.fetchWeekly({}, input.fetchImpl), deps.saveWeekly),
+    refreshSeries(() => deps.fetchMonthly({}, input.fetchImpl), deps.saveMonthly,
+      input.persistPublished ? (entries) => input.persistPublished!({ monthlyEntries: entries, quarterlyEntries: [] }) : undefined),
+    refreshSeries(() => deps.fetchQuarterly({}, input.fetchImpl), deps.saveQuarterly,
+      input.persistPublished ? (entries) => input.persistPublished!({ monthlyEntries: [], quarterlyEntries: entries }) : undefined),
+  ]);
+  return { daily, weekly, monthly, quarterly };
 }

@@ -214,5 +214,77 @@
     "diff": -0.55,
     "source": "opinet-daily-average-price",
     "fetchedAt": "2026-08-25T02:30:44.951Z"
+  },
+  {
+    "date": "20260925",
+    "productCode": "D047",
+    "productName": "자동차용경유",
+    "price": 1841.38,
+    "diff": 0,
+    "source": "opinet-recent-daily-average-price",
+    "fetchedAt": "2026-10-02T00:05:59.916Z"
+  },
+  {
+    "date": "20260926",
+    "productCode": "D047",
+    "productName": "자동차용경유",
+    "price": 1841.44,
+    "diff": 0.06,
+    "source": "opinet-recent-daily-average-price",
+    "fetchedAt": "2026-10-02T00:05:59.916Z"
+  },
+  {
+    "date": "20260927",
+    "productCode": "D047",
+    "productName": "자동차용경유",
+    "price": 1841.28,
+    "diff": -0.16,
+    "source": "opinet-recent-daily-average-price",
+    "fetchedAt": "2026-10-02T00:05:59.916Z"
+  },
+  {
+    "date": "20260928",
+    "productCode": "D047",
+    "productName": "자동차용경유",
+    "price": 1843.81,
+    "diff": 2.53,
+    "source": "opinet-recent-daily-average-price",
+    "fetchedAt": "2026-10-02T00:05:59.916Z"
+  },
+  {
+    "date": "20260929",
+    "productCode": "D047",
+    "productName": "자동차용경유",
+    "price": 1843.86,
+    "diff": 0.05,
+    "source": "opinet-recent-daily-average-price",
+    "fetchedAt": "2026-10-02T00:05:59.916Z"
+  },
+  {
+    "date": "20260930",
+    "productCode": "D047",
+    "productName": "자동차용경유",
+    "price": 1843.86,
+    "diff": 0,
+    "source": "opinet-recent-daily-average-price",
+    "fetchedAt": "2026-10-02T00:05:59.916Z"
+  },
+  {
+    "date": "20261001",
+    "productCode": "D047",
+    "productName": "자동차용경유",
+    "price": 1843.66,
+    "diff": -0.2,
+    "source": "opinet-recent-daily-average-price",
+    "fetchedAt": "2026-10-02T00:05:59.916Z"
+  },
+  {
+    "date": "20261002",
+    "productCode": "D047",
+    "productName": "자동차용경유",
+    "price": 1843.1,
+    "diff": -0.56,
+    "source": "opinet-daily-average-price",
+    "fetchedAt": "2026-10-02T00:05:59.775Z"
   }
 ]

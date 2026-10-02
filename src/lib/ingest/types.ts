@@ -1,6 +1,7 @@
 import type { Prisma, RunStatus } from "@prisma/client";
 
 import type { NormalizedDieselPriceRow } from "../opinet/types";
+import type { RefreshOpinetSeriesCacheSummary } from '../opinet/refresh-series-cache';
 
 export const OPINET_DATASET_KEY = "national-average-opinet-diesel";
 export const OPINET_RECOMPUTE_TRIGGER_REASON = "opinet-ingest-reconcile";
@@ -59,25 +60,9 @@ export interface RecomputeSnapshotResult {
   latestCurrentRevisionIds: string[];
 }
 
-export interface IngestCacheRefreshSummary {
+export interface IngestCacheRefreshSummary extends RefreshOpinetSeriesCacheSummary {
   status: 'succeeded' | 'failed';
   errorSummary: string | null;
-  daily: {
-    fetchedCount: number;
-    savedCount: number;
-  };
-  weekly: {
-    fetchedCount: number;
-    savedCount: number;
-  };
-  monthly: {
-    fetchedCount: number;
-    savedCount: number;
-  };
-  quarterly: {
-    fetchedCount: number;
-    savedCount: number;
-  };
 }
 
 export interface IngestForecastSummary {

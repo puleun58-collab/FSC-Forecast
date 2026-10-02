@@ -74,8 +74,8 @@ test('refreshOpinetSeriesCache reuses provided daily rows and refreshes weekly/m
   const summary = await refreshOpinetSeriesCache({
     dailyEntries,
     persistPublished: async ({ monthlyEntries: monthly, quarterlyEntries: quarterly }) => {
-      persistedMonthlyCount = monthly.length;
-      persistedQuarterlyCount = quarterly.length;
+      persistedMonthlyCount += monthly.length;
+      persistedQuarterlyCount += quarterly.length;
     },
     deps: {
       fetchDaily: async () => {
@@ -108,11 +108,71 @@ test('refreshOpinetSeriesCache reuses provided daily rows and refreshes weekly/m
   assert.equal(persistedMonthlyCount, 1);
   assert.equal(persistedQuarterlyCount, 1);
   assert.deepEqual(summary, {
-    daily: { fetchedCount: 1, savedCount: 1 },
-    weekly: { fetchedCount: 1, savedCount: 1 },
-    monthly: { fetchedCount: 1, savedCount: 1 },
-    quarterly: { fetchedCount: 1, savedCount: 1 },
+    daily: { status: 'succeeded', errorSummary: null, fetchedCount: 1, savedCount: 1, persistedCount: 0 },
+    weekly: { status: 'succeeded', errorSummary: null, fetchedCount: 1, savedCount: 1, persistedCount: 0 },
+    monthly: { status: 'succeeded', errorSummary: null, fetchedCount: 1, savedCount: 1, persistedCount: 1 },
+    quarterly: { status: 'succeeded', errorSummary: null, fetchedCount: 1, savedCount: 1, persistedCount: 1 },
   });
+});
+
+for (const failedKind of ['weekly', 'monthly', 'quarterly'] as const) {
+  test(`${failedKind} collection failure preserves other series and never saves failed rows`, async () => {
+    const saved: string[] = [];
+    const persisted: string[] = [];
+    const collect = async <T>(kind: string, entries: T[]) => {
+      if (kind === failedKind) throw new Error(`${kind} unavailable`);
+      return entries;
+    };
+    const summary = await refreshOpinetSeriesCache({
+      dailyEntries,
+      persistPublished: async ({ monthlyEntries: monthly, quarterlyEntries: quarterly }) => {
+        if (monthly.length) persisted.push('monthly');
+        if (quarterly.length) persisted.push('quarterly');
+      },
+      deps: {
+        fetchWeekly: () => collect('weekly', weeklyEntries),
+        fetchMonthly: () => collect('monthly', monthlyEntries),
+        fetchQuarterly: () => collect('quarterly', quarterlyEntries),
+        saveDaily: async (entries) => entries,
+        saveWeekly: async (entries) => { saved.push('weekly'); return entries; },
+        saveMonthly: async (entries) => { saved.push('monthly'); return entries; },
+        saveQuarterly: async (entries) => { saved.push('quarterly'); return entries; },
+      },
+    });
+    for (const kind of ['weekly', 'monthly', 'quarterly'] as const) {
+      assert.equal(summary[kind].status, kind === failedKind ? 'failed' : 'succeeded');
+      assert.equal(saved.includes(kind), kind !== failedKind);
+      if (kind !== 'weekly') assert.equal(persisted.includes(kind), kind !== failedKind);
+    }
+    assert.match(summary[failedKind].errorSummary!, /unavailable/);
+  });
+}
+
+test('empty collection does not save or persist; DB failure does not rollback the other period', async () => {
+  const saved: string[] = [];
+  const persisted: string[] = [];
+  const summary = await refreshOpinetSeriesCache({
+    dailyEntries,
+    persistPublished: async ({ monthlyEntries: monthly, quarterlyEntries: quarterly }) => {
+      if (quarterly.length) throw new Error('quarterly DB failed');
+      if (monthly.length) persisted.push('monthly');
+    },
+    deps: {
+      fetchWeekly: async () => [],
+      fetchMonthly: async () => monthlyEntries,
+      fetchQuarterly: async () => quarterlyEntries,
+      saveDaily: async (entries) => entries,
+      saveWeekly: async (entries) => { saved.push('weekly'); return entries; },
+      saveMonthly: async () => { throw new Error('read-only cache'); },
+      saveQuarterly: async (entries) => { saved.push('quarterly'); return entries; },
+    },
+  });
+  assert.deepEqual(saved, ['quarterly']);
+  assert.deepEqual(persisted, ['monthly']);
+  assert.equal(summary.monthly.persistedCount, 1);
+  assert.equal(summary.weekly.status, 'failed');
+  assert.match(summary.monthly.errorSummary!, /read-only cache/);
+  assert.match(summary.quarterly.errorSummary!, /quarterly DB failed/);
 });
 
 test('refreshOpinetSeriesCache fetches daily rows when not supplied', async () => {

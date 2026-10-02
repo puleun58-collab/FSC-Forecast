@@ -43,7 +43,7 @@ function toCompletedActualMonth(
   row: NormalizedDieselMonthlyPriceRow,
   today: Date,
 ): OilPriceHistoryMonth | null {
-  if (row.source !== ACTUAL_MONTHLY_SOURCE) {
+  if (row.source !== ACTUAL_MONTHLY_SOURCE || !Number.isFinite(row.price) || row.price <= 0) {
     return null;
   }
 
@@ -77,17 +77,12 @@ function buildYear(
 
   for (const quarterNumber of [1, 2, 3, 4] as const) {
     const quarterMonths = months.filter((month) => month.quarter === quarterNumber);
-    if (quarterMonths.length === 0) {
-      continue;
-    }
-
     const officialQuarter = quarterlyRows.find((row) => (
       row.source === ACTUAL_QUARTERLY_SOURCE
       && row.quarterKey === `${year}Q${quarterNumber}`
     ));
-    const averagePriceKrwPerL = quarterMonths.length === 3 && officialQuarter
-      ? officialQuarter.price
-      : null;
+    if (quarterMonths.length === 0 && !officialQuarter) continue;
+    const averagePriceKrwPerL = officialQuarter?.price ?? null;
     const previousQuarter = quarters[quarters.length - 1];
     const previousAverage = previousQuarter?.quarter === quarterNumber - 1
       ? previousQuarter.averagePriceKrwPerL
@@ -113,7 +108,9 @@ function buildYear(
   return {
     year,
     quarters,
-    latestDataBasisDate: months[months.length - 1]?.dataBasisDate ?? '',
+    latestDataBasisDate: [...months.map((month) => month.dataBasisDate),
+      ...quarterlyRows.filter((row) => row.quarterKey.startsWith(`${year}Q`)).map((row) => row.quarterEndDate)]
+      .sort().at(-1) ?? '',
   };
 }
 
@@ -128,7 +125,13 @@ export function buildOilPriceHistory(
     .filter((month): month is OilPriceHistoryMonth => month !== null)
     .sort((left, right) => left.dataBasisDate.localeCompare(right.dataBasisDate));
   const currentYear = today.getUTCFullYear();
-  const dataYears = Array.from(new Set(months.map((month) => month.year))).sort((left, right) => right - left);
+  const officialQuarters = quarterlyRows.filter((row) => {
+    const end = new Date(`${row.quarterEndDate}T00:00:00.000Z`).getTime();
+    return row.source === ACTUAL_QUARTERLY_SOURCE && /^\d{4}Q[1-4]$/.test(row.quarterKey)
+      && Number.isFinite(row.price) && row.price > 0 && Number.isFinite(end) && end < today.getTime();
+  });
+  const dataYears = Array.from(new Set([...months.map((month) => month.year),
+    ...officialQuarters.map((row) => Number(row.quarterKey.slice(0, 4)))])).sort((left, right) => right - left);
   const availableYears = dataYears.includes(currentYear) ? dataYears : [currentYear, ...dataYears];
 
   return {
@@ -137,7 +140,7 @@ export function buildOilPriceHistory(
     years: dataYears.map((year) => buildYear(
       year,
       months.filter((month) => month.year === year),
-      quarterlyRows,
+      officialQuarters,
     )),
   };
 }

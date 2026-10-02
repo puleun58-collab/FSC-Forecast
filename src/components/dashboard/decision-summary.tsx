@@ -51,7 +51,7 @@ export function DecisionSummary({
       />
       <LatestActualPriceCard
         latestActualWeek={latestActualWeek}
-        previousActualWeek={previousActualWeek}
+        previousPriceKrwPerL={previousActualWeek?.priceKrwPerL ?? fsc.previousWeekPriceKrwPerL ?? null}
         basePriceKrwPerL={fsc.basePriceKrwPerL}
         historical={!isActiveQuarterSelected}
       />
@@ -111,19 +111,19 @@ function DailyDieselPriceCard({
 
 function LatestActualPriceCard({
   latestActualWeek,
-  previousActualWeek,
+  previousPriceKrwPerL,
   basePriceKrwPerL,
   historical,
 }: {
   latestActualWeek: FscDashboardWeekItem | null;
-  previousActualWeek: FscDashboardWeekItem | null;
+  previousPriceKrwPerL: string | null;
   basePriceKrwPerL: string;
   historical: boolean;
 }) {
   const weekOverWeekChange = latestActualWeek
     ? calculateWeekOverWeekChange(
         latestActualWeek.priceKrwPerL,
-        previousActualWeek?.priceKrwPerL ?? null,
+        previousPriceKrwPerL,
       )
     : null;
   const title = latestActualWeek

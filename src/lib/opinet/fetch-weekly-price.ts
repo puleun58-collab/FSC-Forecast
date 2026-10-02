@@ -27,6 +27,7 @@ export async function fetchPublishedOpinetWeeklyDieselPrices(
       endWeek: latest.week,
     },
     fetchImpl,
+    state,
   );
 
   return rows

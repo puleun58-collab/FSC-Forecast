@@ -29,7 +29,7 @@ npm run ingest:opinet
 
 이 명령은 Opinet 현재 평균과 최근 7일 일평균을 함께 수집합니다. 동일 날짜가 겹치면 현재 평균 API 값이 최근 7일 API 값보다 우선합니다. 출력에서 `ingestStatus`, `fetchedRowCount`, reconcile의 processed/created/superseded/unchanged/current row 수, snapshot의 ID·current row 수·truth cutoff, `forecast`, `cacheRefresh`를 확인합니다.
 
-`cacheRefresh`는 daily, weekly, monthly, quarterly cache의 `fetchedCount`와 `savedCount`를 제공합니다. cache refresh 실패는 ingest의 DB reconcile, snapshot, forecast를 막지 않는 non-fatal 상태로 기록될 수 있으므로 [partial-success 계약](#partial-success-contract)에 따라 결과를 판정합니다.
+`cacheRefresh`는 daily, weekly, monthly, quarterly 각각의 `status`, `errorSummary`, `fetchedCount`, `savedCount`, `persistedCount`를 제공합니다. 한 계열의 수집·저장 실패는 다른 계열에 전파하지 않으며, 빈 응답은 실패로 기록하고 기존 값을 유지합니다. 월·분기는 공개 상태의 `h_maxMM`·`h_maxQQ`를 요청 상한으로 사용하고 실제 CSV 행만 DB에 upsert합니다. `savedCount`는 병합된 로컬 cache 행 수, `persistedCount`는 이번에 DB에 저장한 행 수입니다. cache refresh 실패는 ingest의 DB reconcile, snapshot, forecast를 막지 않는 non-fatal 상태로 기록될 수 있으므로 [partial-success 계약](#partial-success-contract)에 따라 결과를 판정합니다.
 
 <a id="external-indicator-sync"></a>
 ## 외부 지표 동기화
