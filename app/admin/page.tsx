@@ -89,13 +89,13 @@ function AdminSectionHeader({
 type AdminPageView = {
   operatingContext: string;
   operations: {
+    dataHealth: ComponentProps<typeof AdminDataHealthPanel>;
     status: ComponentProps<typeof AdminOperationsStatus>;
     summary: ComponentProps<typeof AdminOperationsSummary>;
     quarter: ComponentProps<typeof AdminQuarterCard>;
     week: ComponentProps<typeof AdminWeekComposition>;
   };
   diagnostics: {
-    dataHealth: ComponentProps<typeof AdminDataHealthPanel>;
     qualityTrend: ComponentProps<typeof AdminForecastQualityTrend>;
     forecast: ComponentProps<typeof AdminForecastDiagnostics>;
     marketRegime: ComponentProps<typeof AdminMarketRegime>;
@@ -143,6 +143,7 @@ function AdminOperationsSection({ view }: { view: AdminPageView['operations'] })
       title="운영 현황"
       description="현재 Forecast와 분기 산출 상태를 확인합니다."
     >
+      <AdminDataHealthPanel {...view.dataHealth} />
       <AdminOperationsStatus {...view.status} />
       <AdminOperationsSummary {...view.summary} />
       <AdminQuarterCard {...view.quarter} />
@@ -158,7 +159,6 @@ function AdminDiagnosticsSection({ view }: { view: AdminPageView['diagnostics'] 
       title="예측 품질·진단"
       description="예측 성능과 데이터·신호 상태를 확인합니다."
     >
-      <AdminDataHealthPanel {...view.dataHealth} />
       <AdminForecastQualityTrend {...view.qualityTrend} />
       <AdminForecastDiagnostics {...view.forecast} />
       <AdminMarketRegime {...view.marketRegime} />
@@ -370,6 +370,10 @@ async function loadAdminPageView(): Promise<AdminPageView> {
   return {
     operatingContext,
     operations: {
+      dataHealth: {
+        summary: dataHealth,
+        inputQuality,
+      },
       status: { center: operationsStatus },
       summary: {
         modelParams: currentModelParams,
@@ -427,10 +431,6 @@ async function loadAdminPageView(): Promise<AdminPageView> {
       },
     },
     diagnostics: {
-      dataHealth: {
-        summary: dataHealth,
-        inputQuality,
-      },
       qualityTrend: {
         trend: qualityTrend,
         backtestPoints: readBacktestOneStepPoints(forecastRuns[0]?.metadata),
